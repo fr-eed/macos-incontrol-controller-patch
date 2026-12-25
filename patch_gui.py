@@ -174,17 +174,17 @@ class PatcherApp:
         btn_frame = ttk.Frame(self.root)
         btn_frame.pack(fill="x")
 
-        self.codesign_btn = ttk.Button(btn_frame, text="Codesign", command=self.do_codesign, state="disabled")
-        self.codesign_btn.pack(side="left")
+        codesign_btn = ttk.Button(btn_frame, text="Codesign", command=self.on_codesign_click)
+        codesign_btn.pack(side="left")
 
-        self.patch_btn = ttk.Button(
+        patch_btn = ttk.Button(
             btn_frame, text="Patch", width=10, default="active",
-            command=self.do_patch, state="disabled",
+            command=self.on_patch_click,
         )
-        self.patch_btn.pack(side="right")
+        patch_btn.pack(side="right")
 
-        self.restore_btn = ttk.Button(btn_frame, text="Restore", width=10, command=self.do_restore, state="disabled")
-        self.restore_btn.pack(side="right", padx=(0, 8))
+        restore_btn = ttk.Button(btn_frame, text="Restore", width=10, command=self.on_restore_click)
+        restore_btn.pack(side="right", padx=(0, 8))
 
     def detect_games(self) -> None:
         self.installed_games = find_installed_games()
@@ -260,24 +260,27 @@ class PatcherApp:
     def set_dll(self, path: Path, game_name: str = "") -> None:
         self.dll_path = path
         self.path_label.config(text=str(path.parent))
-        self.patch_btn.config(state="normal")
-        self.codesign_btn.config(state="normal")
 
         backup = path.with_suffix(".dll.bak")
         if backup.exists():
             self.status.config(text=f"{game_name} (backup exists)" if game_name else "Ready (backup exists)", foreground="green")
-            self.restore_btn.config(state="normal")
         else:
             self.status.config(text=game_name or "Ready", foreground="green")
-            self.restore_btn.config(state="disabled")
 
-    def do_patch(self) -> None:
+    def show_no_game_selected(self) -> None:
+        messagebox.showwarning(
+            "No game selected",
+            "Select a game in the list first."
+        )
+
+    def on_patch_click(self) -> None:
         if not self.dll_path:
+            self.show_no_game_selected()
             return
+
         patches = PATCHES + (NATIVE_PROFILE_PATCHES if self.disable_native_profiles.get() else [])
         if patch_dll(self.dll_path, patches):
             self.status.config(text="Patched!", foreground="green")
-            self.restore_btn.config(state="normal")
             messagebox.showinfo(
                 "Success",
                 "Patch applied!\n\nNow enable Steam Input:\nSteam -> Game -> Properties -> Controller"
@@ -286,9 +289,11 @@ class PatcherApp:
             self.status.config(text="Patch failed", foreground="red")
             messagebox.showerror("Error", "Patch failed - strings not found or already patched")
 
-    def do_restore(self) -> None:
+    def on_restore_click(self) -> None:
         if not self.dll_path:
+            self.show_no_game_selected()
             return
+
         if restore_dll(self.dll_path):
             self.status.config(text="Restored", foreground="green")
             messagebox.showinfo("Success", "Restored from backup!")
@@ -296,9 +301,11 @@ class PatcherApp:
             self.status.config(text="Restore failed", foreground="red")
             messagebox.showerror("Error", "No backup found")
 
-    def do_codesign(self) -> None:
+    def on_codesign_click(self) -> None:
         if not self.dll_path:
+            self.show_no_game_selected()
             return
+
         app_path = get_app_path(self.dll_path)
         if not app_path:
             messagebox.showerror("Error", "Could not find .app bundle")
