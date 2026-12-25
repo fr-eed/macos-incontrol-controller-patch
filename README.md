@@ -64,7 +64,15 @@ python3 patch.py --disable-native-profiles  # Also disable native pad profiles (
 
 Enable Steam Input:
 1. Steam -> Right-click the game -> Properties -> Controller
-2. Select "Enable Steam Input"
+2. Set the override to "Enable Steam Input"
+3. Check that every row under "Steam Input status" says "Enabled"
+
+<p align="center"><img src="docs/steam_input_override.png" width="600" alt="Steam Controller properties with the override set to Enable Steam Input"></p>
+
+### Troubleshooting
+
+- **Controller does nothing after the game starts:** switch to another app or desktop and back to the game, then press a button on the controller.
+- **Controller does nothing in the Overcooked! 2 menu:** don't press Space on the welcome screen. The first device that joins controls the menu, so press A on the controller instead.
 
 ## Tested With
 

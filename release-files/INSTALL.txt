@@ -11,10 +11,17 @@ If multiple games are found, select which to patch. If your game is installed in
 4. tick "Disable native controller profiles". Some controllers can be registered twice by the game,
 which causes double inputs. This setting disables any controller that doesn't go through Steam Input.
 5. Click "Patch"
-6. Enable Steam Input: Steam -> Right-click the game -> Properties -> Controller -> Enable Steam Input
+6. Enable Steam Input: Steam -> Right-click the game -> Properties -> Controller -> set the override to "Enable Steam Input"
+7. Check that every row under "Steam Input status" says "Enabled"
 
 To restore original: run the app again and click "Restore"
 
 Note: If the game won't launch after patching, click "Codesign" to re-sign the app.
+
+Troubleshooting:
+- Controller does nothing after the game starts: switch to another app or desktop and back to the game,
+then press a button on the controller.
+- Controller does nothing in the Overcooked! 2 menu: don't press Space on the welcome screen.
+The first device that joins controls the menu, so press A on the controller instead.
 
 More info: https://github.com/fr-eed/tricky-towers-controller-fix
