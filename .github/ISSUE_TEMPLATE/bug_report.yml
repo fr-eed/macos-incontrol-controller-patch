@@ -1,0 +1,62 @@
+name: Bug report
+description: The patcher or a patched game does not work as expected
+labels: ["bug"]
+body:
+  - type: textarea
+    id: issue
+    attributes:
+      label: What is the issue?
+      description: What you did, what you expected, what happened.
+    validations:
+      required: true
+
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      placeholder: Name of the game
+    validations:
+      required: true
+
+  - type: textarea
+    id: controllers
+    attributes:
+      label: Controller setup
+      description: For each controller, the model and how it is connected.
+      placeholder: |
+        1. Xbox Series X, Bluetooth
+        2. DualSense, USB
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Mac model, macOS version, patcher version.
+      placeholder: MacBook Pro M2, macOS 15.7.4, patcher v1.4.2
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Game log
+      description: |
+        To get a complete log:
+
+        1. Launch the game and reproduce the issue.
+        2. While the game is still running, disconnect your controllers and connect them again.
+        3. Press any button on each controller.
+        4. Quit the game.
+        5. Attach `Player.log` to this field.
+
+        Depending on the game, the log is in one of these places:
+
+        - `~/Library/Logs/Unity/Player.log` (Overcooked! 2, Tricky Towers)
+        - `~/Library/Logs/<Company>/<Game>/Player.log` (games on newer Unity versions)
+
+        To open a folder: in Finder press Cmd + Shift + G, paste the path and press Enter.
+      placeholder: Drag Player.log here
+    validations:
+      required: false
