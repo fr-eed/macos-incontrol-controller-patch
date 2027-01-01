@@ -13,10 +13,12 @@ Usage:
 
 import argparse
 import logging
+import re
 import shutil
+import struct
 import sys
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger(__name__)
@@ -109,6 +111,62 @@ def user_string_pattern(text: str) -> bytes:
     return length_byte + utf16
 
 
+def user_string_token(data: bytes, text: str) -> Optional[bytes]:
+    """Return the little-endian ldstr token of a string in the #US heap."""
+    root = data.find(b"BSJB")
+    pos = data.find(user_string_pattern(text))
+    if root == -1 or pos == -1:
+        return None
+
+    version_length = struct.unpack_from("<I", data, root + 12)[0]
+    header = root + 16 + version_length
+    stream_count = struct.unpack_from("<H", data, header + 2)[0]
+    header += 4
+    for _ in range(stream_count):
+        offset, size = struct.unpack_from("<II", data, header)
+        name_end = data.index(b"\0", header + 8)
+        name = bytes(data[header + 8:name_end])
+        heap = root + offset
+        if name == b"#US" and heap <= pos < heap + size:
+            return struct.pack("<I", 0x70000000 | (pos - heap))
+        # Names are null-terminated and padded to 4 bytes
+        header += 8 + (len(name) // 4 + 1) * 4
+
+    return None
+
+
+def ignore_unknown_controllers(data: bytearray) -> bool:
+    """Stop InControl from attaching controllers that match no profile.
+
+    A physical pad with an unlisted name (e.g. " 8BitDo Pro 2 Grey") attaches
+    as an unusable "Unknown Device" next to its Steam Input controller. Games
+    that assign players by last active device can then pick the wrong one.
+
+    Replaces this.AttachDevice(device) with nops in the unknown device branch
+    of UnityInputDeviceManager.DetectJoystickDevice. That branch is identified
+    by the log message it prints right after the call.
+    """
+    token = user_string_token(data, "[InControl] Joystick ")
+    matches = []
+    if token:
+        pattern = (
+            rb"\x73..\x00\x06\x0c"             # newobj UnityInputDevice; stloc.2
+            rb"(\x02\x08\x28..\x00\x06)"       # ldarg.0; ldloc.2; call AttachDevice
+            rb"\x1b\x8d..\x00\x01\x25\x16\x72"  # new object[5]; dup; ldc.i4.0; ldstr
+            + re.escape(token)
+        )
+        matches = list(re.finditer(pattern, data, re.DOTALL))
+
+    if len(matches) != 1:
+        log.info("  Skipped: code attaching unknown controllers not found")
+        return False
+
+    start, end = matches[0].span(1)
+    data[start:end] = bytes(end - start)
+    log.info("  Patched: unknown controllers are ignored")
+    return True
+
+
 def is_patched(data: bytes) -> bool:
     """Check if the DLL already holds any Steam Input name from PATCHES."""
     for _, new_str in PATCHES:
@@ -119,7 +177,11 @@ def is_patched(data: bytes) -> bool:
     return False
 
 
-def patch_dll(dll_path: Path, patches: List[Tuple[str, str]] = PATCHES) -> bool:
+def patch_dll(
+    dll_path: Path,
+    patches: List[Tuple[str, str]] = PATCHES,
+    ignore_unknown: bool = False,
+) -> bool:
     """Patch the DLL, starting from a clean backup.
 
     If the DLL is patched and a backup exists, keep the backup.
@@ -150,6 +212,9 @@ def patch_dll(dll_path: Path, patches: List[Tuple[str, str]] = PATCHES) -> bool:
         if patched == 0:
             log.error("No strings found to patch")
             return False
+
+        if ignore_unknown:
+            ignore_unknown_controllers(data)
 
         dll_path.write_bytes(data)
         log.info("Patched %d/%d controller names", patched, len(patches))
@@ -190,7 +255,8 @@ def main() -> int:
     parser.add_argument(
         "--disable-native-profiles",
         action="store_true",
-        help="Experimental: also neuter every built-in macOS controller profile so physical "
+        help="Experimental: also neuter every built-in macOS controller profile and ignore "
+             "controllers InControl does not recognize, so physical "
              "pads cannot attach alongside their Steam Input virtual controllers",
     )
 
@@ -202,7 +268,7 @@ def main() -> int:
         process_game = restore_dll
     else:
         def process_game(dll_path: Path) -> bool:
-            return patch_dll(dll_path, patches)
+            return patch_dll(dll_path, patches, ignore_unknown=args.disable_native_profiles)
 
     if args.custom_path:
         games_to_process = [("", args.custom_path)]

@@ -278,8 +278,9 @@ class PatcherApp:
             self.show_no_game_selected()
             return
 
-        patches = PATCHES + (NATIVE_PROFILE_PATCHES if self.disable_native_profiles.get() else [])
-        if patch_dll(self.dll_path, patches):
+        disable_native = self.disable_native_profiles.get()
+        patches = PATCHES + (NATIVE_PROFILE_PATCHES if disable_native else [])
+        if patch_dll(self.dll_path, patches, ignore_unknown=disable_native):
             self.status.config(text="Patched!", foreground="green")
             messagebox.showinfo(
                 "Success",

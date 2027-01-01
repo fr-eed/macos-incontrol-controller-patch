@@ -36,7 +36,7 @@ Patches `Assembly-CSharp.dll` to replace Xbox360MacProfile's JoystickNames with 
 
 It is recommended to use all controllers through steam input as some controllers can be registered twice by the game which causes double inputs. 
 
-tick "Disable native controller profiles" in the GUI (or use `--disable-native-profiles`). This will null out all profile names except Steam input controllers, basically disabling any controller that doesn't go through Steam input
+tick "Disable native controller profiles" in the GUI (or use `--disable-native-profiles`). This will null out all profile names except Steam input controllers and ignore controllers the game does not recognize, basically disabling any controller that doesn't go through Steam input
 
 To undo, untick it and click Patch again.
 
