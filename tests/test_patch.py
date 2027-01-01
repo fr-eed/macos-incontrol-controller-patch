@@ -4,6 +4,7 @@ Tests for patch.py against a fake Assembly-CSharp.dll.
 """
 
 import logging
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -203,6 +204,42 @@ class PatchStringTest(unittest.TestCase):
         padding_size = len(data) - len(expected_text)
         padding = bytes(padding_size)
         self.assertEqual(bytes(data), expected_text + padding)
+
+
+class IgnoreUnknownControllersTest(unittest.TestCase):
+    ATTACH = bytes.fromhex("020828e8060006")
+    BEFORE = bytes.fromhex("73d20600060c")
+    AFTER = bytes.fromhex("1b8dd5000001251672")
+
+    def build(self, copies: int = 1) -> bytearray:
+        """Minimal metadata with a #US heap, preceded by the attach code."""
+        text = patch.user_string_pattern("[InControl] Joystick ") + b"\x00"
+        heap = b"\x00" + text
+        root = b"BSJB" + bytes(8) + struct.pack("<I", 4) + b"v4\0\0" + struct.pack("<HH", 0, 1)
+        root += struct.pack("<II", len(root) + 12, len(heap)) + b"#US\0"
+        code = self.BEFORE + self.ATTACH + self.AFTER + struct.pack("<I", 0x70000001)
+
+        return bytearray(code * copies + root + heap)
+
+    def test_attach_call_becomes_nops(self) -> None:
+        data = self.build()
+        expected = bytes(data).replace(self.ATTACH, bytes(7))
+
+        self.assertTrue(patch.ignore_unknown_controllers(data))
+        self.assertEqual(bytes(data), expected)
+
+    def test_ambiguous_code_is_untouched(self) -> None:
+        data = self.build(copies=2)
+        before = bytes(data)
+
+        self.assertFalse(patch.ignore_unknown_controllers(data))
+        self.assertEqual(bytes(data), before)
+
+    def test_dll_without_attach_code_is_untouched(self) -> None:
+        data = bytearray(fake_dll("v1"))
+
+        self.assertFalse(patch.ignore_unknown_controllers(data))
+        self.assertEqual(bytes(data), fake_dll("v1"))
 
 
 if __name__ == "__main__":
